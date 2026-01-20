@@ -1,0 +1,81 @@
+version: '3.8'
+
+services:
+  # MongoDB for User Service
+  mongodb-user:
+    image: mongo:7.0
+    container_name: lms-mongodb-user
+    restart: always
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: lms_users
+    volumes:
+      - mongodb-user-data:/data/db
+      - ./scripts/init-mongo-user.js:/docker-entrypoint-initdb.d/init-mongo.js:ro
+    networks:
+      - lms-network
+
+  # MongoDB for Course Service
+  mongodb-course:
+    image: mongo:7.0
+    container_name: lms-mongodb-course
+    restart: always
+    ports:
+      - "27018:27017"
+    environment:
+      MONGO_INITDB_DATABASE: lms_courses
+    volumes:
+      - mongodb-course-data:/data/db
+      - ./scripts/init-mongo-course.js:/docker-entrypoint-initdb.d/init-mongo.js:ro
+    networks:
+      - lms-network
+
+  # User Service
+  user-service:
+    build:
+      context: ./apps/user-service
+      dockerfile: Dockerfile
+    container_name: lms-user-service
+    restart: always
+    ports:
+      - "3001:3001"
+    environment:
+      - MONGODB_URI=mongodb://mongodb-user:27017/lms_users
+      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
+      - PORT=3001
+    depends_on:
+      - mongodb-user
+    volumes:
+      - ./apps/user-service:/app
+      - /app/node_modules
+    networks:
+      - lms-network
+
+  # Course Service
+  course-service:
+    build:
+      context: ./apps/course-service
+      dockerfile: Dockerfile
+    container_name: lms-course-service
+    restart: always
+    ports:
+      - "3002:3002"
+    environment:
+      - MONGODB_URI=mongodb://mongodb-course:27017/lms_courses
+      - PORT=3002
+    depends_on:
+      - mongodb-course
+    volumes:
+      - ./apps/course-service:/app
+      - /app/node_modules
+    networks:
+      - lms-network
+
+volumes:
+  mongodb-user-data:
+  mongodb-course-data:
+
+networks:
+  lms-network:
+    driver: bridge
